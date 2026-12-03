@@ -23,7 +23,7 @@ must be stable across refactorings and comparable across apps."""
 FINISH_REASONS = frozenset({"stop", "length", "tool_call", "content_filter", "error"})
 
 
-def log_llm_call(result: Any) -> None:
+def log_llm_call(result: Any, model: str | None = None) -> None:
     """
     Emit one flat "llm_call" usage line for a completed pydantic-ai run.
 
@@ -32,8 +32,12 @@ def log_llm_call(result: Any) -> None:
     purpose so apps that build their own pydantic-ai Agent (without BaseAgent)
     can call it without this module importing pydantic_ai.
 
+    ``model`` is the model name the provider reports on the response
+    (``response.model_name``); the ``model`` argument is the fallback for runs
+    without one, e.g. aborted streams.
+
     The flat top-level keys (input_tokens, output_tokens, total_tokens,
-    finish_reason, ...) are a contract with the OpenSearch token panels —
+    finish_reason, model, ...) are a contract with the OpenSearch token panels —
     do not rename or nest them.
 
     Never raises: it is also called from `finally` blocks on aborted streams,
@@ -54,8 +58,13 @@ def log_llm_call(result: Any) -> None:
             logger.warning("unexpected finish_reason from provider", raw_finish_reason=finish_reason)
             finish_reason = "unexpected"
 
+        model_name = getattr(response, "model_name", None)
+        if not isinstance(model_name, str) or not model_name:
+            model_name = model
+
         get_usage_logger().info(
             "llm_call",
+            model=model_name,
             input_tokens=usage.input_tokens,
             output_tokens=usage.output_tokens,
             total_tokens=usage.total_tokens,
