@@ -62,8 +62,26 @@ class TestLogLlmCall:
         result.usage = MagicMock(
             input_tokens=10, output_tokens=5, total_tokens=15, tool_calls=0, requests=1, details={}
         )
-        result.response = MagicMock(finish_reason=finish_reason, parts=parts)
+        result.response = MagicMock(finish_reason=finish_reason, parts=parts, model_name="gemma-4")
         return result
+
+    def test_logs_model_name_from_response(self):
+        from dcc_backend_common.usage_tracking import log_llm_call
+
+        with patch("dcc_backend_common.usage_tracking.usage_tracking.get_usage_logger") as mock_get:
+            log_llm_call(self._result("stop", []), model="configured-model")
+        assert mock_get.return_value.info.call_args[1]["model"] == "gemma-4"
+
+    def test_falls_back_to_model_argument_without_response_model(self):
+        from types import SimpleNamespace
+
+        from dcc_backend_common.usage_tracking import log_llm_call
+
+        result = self._result("stop", [])
+        result.response = SimpleNamespace(finish_reason=None, parts=())
+        with patch("dcc_backend_common.usage_tracking.usage_tracking.get_usage_logger") as mock_get:
+            log_llm_call(result, model="configured-model")
+        assert mock_get.return_value.info.call_args[1]["model"] == "configured-model"
 
     def test_counts_tool_call_parts_by_part_kind(self):
         from dcc_backend_common.usage_tracking import log_llm_call

@@ -227,7 +227,7 @@ class BaseAgent[DepsType, OutputType](ABC):
         return output
 
     def _log_result[TOutput](self, result: AgentRunResult[TOutput] | StreamedRunResult[DepsType, TOutput]):
-        log_llm_call(result)
+        log_llm_call(result, model=self._model.model_name)
 
     @abstractmethod
     def create_agent(self, model: Model) -> Agent[DepsType, OutputType]: ...
@@ -349,7 +349,7 @@ class BaseAgent[DepsType, OutputType](ABC):
                     yield event
         finally:
             if not logged:
-                log_llm_call(_AbortedRun(usage=usage))
+                log_llm_call(_AbortedRun(usage=usage), model=self._model.model_name)
 
     async def close(self) -> None:
         """Close the underlying OpenAI client and release resources."""
